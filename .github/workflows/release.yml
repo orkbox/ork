@@ -1,0 +1,42 @@
+name: Release
+
+# A tag v* publishes a GitHub Release: the source tarball and the notes of that version from
+# CHANGELOG.md. The tag must match VERSION.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Tag matches VERSION
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          test "$v" = "$(tr -d '[:space:]' < VERSION)" || { echo "tag $GITHUB_REF_NAME != VERSION $(cat VERSION)"; exit 1; }
+      - name: Tests
+        run: |
+          pip install -r requirements-dev.txt
+          tools/test.sh
+      - name: Release notes from CHANGELOG.md
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          awk -v v="$v" '$0 ~ "^## \\[" v "\\]" {on=1; next} on && /^## \[/ {exit} on {print}' CHANGELOG.md > notes.md
+          test -s notes.md || { echo "no section for $v in CHANGELOG.md"; exit 1; }
+      - name: Tarball
+        run: git archive --format=tar.gz --prefix="ork-${GITHUB_REF_NAME#v}/" -o "ork-${GITHUB_REF_NAME#v}.tar.gz" "$GITHUB_REF_NAME"
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" "ork-${GITHUB_REF_NAME#v}.tar.gz" --title "Ork ${GITHUB_REF_NAME#v}" --notes-file notes.md --verify-tag

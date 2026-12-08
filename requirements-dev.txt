@@ -1,0 +1,5 @@
+# Tests and lint (tools/test.sh, CI). Ork itself needs only python3 and its cryptography module.
+cryptography>=3.4
+pytest>=8
+ruff>=0.6
+shellcheck-py>=0.10

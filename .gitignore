@@ -1,0 +1,60 @@
+# Runtime database — contains session_key and password hashes
+ork.db
+ork.db-journal
+ork.db-wal
+ork.db-shm
+
+# Project folders (private, can be large)
+uploads/
+
+# Python bytecode cache
+__pycache__/
+*.pyc
+
+# Local, per-machine Claude Code settings
+.claude/settings.local.json
+
+# Backup state and local safety copies (backup.py)
+.ork-backup/
+
+# Prompts edited in Settings → Prompts (defaults are in prompts/ and shared_context.md)
+prompts.local/
+
+# Install logs of the harnesses (provision.py)
+logs/
+
+# SSH config, pinned host keys and agent socket of the remote hosts (hosts.py); no keys
+.ssh/
+
+# Knowledgebase pages (kb.py): their own git repo, in the backups with Ork's folder
+knowledgebase/
+
+# A separate HOME for Ork and its agents, when install.sh --home points inside the folder
+home/
+
+# Options of this installation (install.sh), reused by update.sh
+install.conf
+
+# Runtime files for the chat side: settings snapshot, launch files, tmux socket (config.RUN_DIR)
+run/
+
+# Saved state of migrate-to-user.sh, for --rollback
+.migrate-backup/
+
+# Pool seat folders (pools.py): projects working for another Ork
+seats/
+pools/
+
+# Notes and memory of the people (and agents) working on Ork: never in the tree.
+# tools/test.sh lint fails if one is tracked anyway.
+/CLAUDE.md
+/AGENTS.md
+/GEMINI.md
+.claude/
+.codex/
+.cursor/
+.aider*
+*.draft.md
+/notes/
+/memory/
+/briefs*/

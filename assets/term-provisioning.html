@@ -1,0 +1,56 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Provisioning…</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0f1115; color: #e6e8ee;
+    font: 14px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .wrap { height: 100%; display: flex; align-items: center; justify-content: center; text-align: center; padding: 0 16px; box-sizing: border-box; }
+  .box { padding: 18px 26px; border: 1px solid #2a2f3a; border-radius: 10px; background: #171a21; max-width: 90vw; }
+  .t { font-weight: 700; font-size: 16px; color: #5b8cff; }
+  .t.bad { color: #ef5b6b; }
+  .s { color: #8a92a3; overflow-wrap: anywhere; }
+  .spin { display: inline-block; width: 12px; height: 12px; margin-right: 8px; vertical-align: -1px;
+    border: 2px solid #2a2f3a; border-top-color: #5b8cff; border-radius: 50%; animation: r 0.8s linear infinite; }
+  @keyframes r { to { transform: rotate(360deg); } }
+  button { margin-top: 12px; background: #5b8cff; color: #fff; border: 0; border-radius: 6px; padding: 6px 14px;
+    font: inherit; cursor: pointer; }
+</style></head>
+<body><div class="wrap"><div class="box">
+  <div class="t" id="t"><span class="spin"></span>Provisioning…</div>
+  <div class="s" id="s">preparing the project on the remote host</div>
+  <div class="s" id="e"></div>
+  <button id="go" hidden>Open the chat anyway</button>
+</div></div>
+<script>
+// Ork shows this instead of the chat while a new remote project is being set up (folder,
+// harness install, first copy), or while a pool seat waits for approval (setup.title says so);
+// the chat connects by itself as soon as the setup ends.
+(function () {
+  var slug = __SLUG__, started = Date.now();
+  function done() { location.reload(); }
+  document.getElementById("go").onclick = done;
+  function tick() {
+    fetch("/api/projects/" + encodeURIComponent(slug) + "/remote", { cache: "no-store", credentials: "same-origin" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        var st = (d && d.setup) || {};
+        if (st.state === "running") {
+          // st.title: another kind of wait (e.g. a pool seat waiting for the owner's approval)
+          document.getElementById("t").lastChild.textContent = st.title || "Provisioning…";
+          if (st.title) document.title = st.title;
+          document.getElementById("s").textContent = st.step || "working…";
+          document.getElementById("e").textContent = Math.round((Date.now() - started) / 1000) + " s";
+          setTimeout(tick, 1500);
+        } else if (st.state === "failed") {
+          var t = document.getElementById("t");
+          t.className = "t bad"; t.textContent = st.title ? st.title : "Provisioning failed";
+          document.getElementById("s").textContent = st.step || "see the setup log in the project's settings";
+          document.getElementById("e").textContent = "";
+          document.getElementById("go").hidden = false;
+        } else done();
+      }, function () { setTimeout(tick, 3000); });
+  }
+  tick();
+})();
+</script>
+</body></html>

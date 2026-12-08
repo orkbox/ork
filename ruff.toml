@@ -1,0 +1,7 @@
+# Lint used by CI (tools/test.sh lint): syntax errors and pyflakes (unused imports/variables,
+# undefined names). Style rules are not enforced.
+target-version = "py310"
+line-length = 120
+
+[lint]
+select = ["E9", "F"]

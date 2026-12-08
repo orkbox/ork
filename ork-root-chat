@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+# ork-root-chat — the only thing Ork's user may run as root (projects with "run as root").
+#
+# install.sh copies it to /usr/local/sbin (owned by root) with its settings in
+# /etc/ork-root-chat/<instance>.conf, and allows Ork's user to run it with sudo:
+#
+#   ork-root-chat <instance> start                 start root's tmux server for the root chats
+#                                                  (socket /run/<instance>-rootchat/tmux.sock,
+#                                                  open to Ork's group, Ork on its access list)
+#   ork-root-chat <instance> own <project> root [<harness>]
+#                          the project folder becomes root's (group: Ork's) and closed to the
+#                          harness user; the conversations Ork left in .ork/carry/<harness>/
+#                          go into root's HOME, so root's chat resumes them
+#   ork-root-chat <instance> own <project> harness [<harness>]
+#                          root's conversations of the project go to .ork/carry/<harness>/
+#                          (Ork moves them into the harness user's HOME), then the folder goes
+#                          back to the harness user
+#
+# Only harnesses that keep one folder per project can carry their conversations; the path in
+# root's HOME is computed here (never taken from Ork), the same as the adapter's
+# session_dir_portable(). Only regular files are copied, newer ones win.
+#
+# Ork switches a project to root only after the user's password and a 2FA code (server.py).
+set -euo pipefail
+
+inst="${1:-}"; cmd="${2:-}"
+[[ "$inst" =~ ^[a-z][a-z0-9-]{0,30}$ ]] || { echo "invalid instance" >&2; exit 2; }
+conf="/etc/ork-root-chat/$inst.conf"
+[ -f "$conf" ] && [ "$(stat -c %u "$conf")" = 0 ] || { echo "no root-owned $conf" >&2; exit 2; }
+# shellcheck source=/dev/null
+. "$conf"
+[ "${SUDO_USER:-}" = "$SVC_USER" ] || { echo "only $SVC_USER may use this" >&2; exit 3; }
+
+case "$cmd" in
+  start)
+    d="/run/${inst}-rootchat"
+    [ -L "$d" ] && { echo "$d is a symlink" >&2; exit 4; }
+    install -d -o root -g "$SVC_GROUP" -m 2750 "$d"
+    sock="$d/tmux.sock"
+    if ! tmux -S "$sock" server-access -l >/dev/null 2>&1; then     # no server answers yet
+      systemd-run --scope --quiet --collect --unit="${inst}-roottmux-$(date +%s)" \
+        /usr/bin/env -i HOME=/root USER=root LOGNAME=root LANG="${LANG:-C.UTF-8}" \
+        PATH=/root/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+        tmux -S "$sock" -f "$TMUX_CONF" start-server
+    fi
+    tmux -S "$sock" server-access -a "$SVC_USER"
+    chgrp "$SVC_GROUP" "$sock"
+    chmod 660 "$sock"
+    ;;
+  own)
+    slug="${3:-}"; to="${4:-}"; hid="${5:-}"
+    [[ "$slug" =~ ^[a-z0-9_-]{1,100}$ ]] || { echo "invalid project" >&2; exit 2; }
+    [[ "$hid" =~ ^[a-z0-9_-]{0,40}$ ]] || { echo "invalid harness" >&2; exit 2; }
+    p="$UPLOAD_DIR/$slug"
+    [ -d "$p" ] && [ ! -L "$p" ] || { echo "no such project folder" >&2; exit 4; }
+    rp="$(realpath "$p")"
+    case "$hid" in      # root's folder of this project's conversations (see the header)
+      claude) rd="/root/.claude/projects/$(printf %s "$rp" | sed 's/[^A-Za-z0-9]/-/g')" ;;
+      pi)     rd="/root/.pi/agent/sessions/--$(printf %s "${rp#/}" | tr / -)--" ;;
+      *)      rd="" ;;
+    esac
+    c="$p/.ork/carry/$hid"
+    carry_ok() { [ -n "$rd" ] && [ ! -L "$p/.ork" ] && [ ! -L "$p/.ork/carry" ] && [ ! -L "$c" ]; }
+    case "$to" in
+      root)
+        chown -R -h "root:$SVC_GROUP" "$p"
+        chmod -R g+rwX,o-rwx "$p"
+        if carry_ok && [ -d "$c" ]; then
+          mkdir -p "$rd"
+          rsync -rtu --no-links "$c/" "$rd/" || echo "carry into root: failed" >&2
+          rm -rf "$p/.ork/carry"
+        fi
+        ;;
+      harness)
+        if carry_ok && [ -d "$rd" ] && [ ! -L "$rd" ]; then
+          mkdir -p "$c"
+          rsync -rtu --no-links "$rd/" "$c/" || echo "carry out of root: failed" >&2
+        fi
+        chown -R -h "$HARNESS_USER:$HARNESS_USER" "$p"
+        chmod -R g+rwX "$p"
+        ;;
+      *) echo "own: root or harness" >&2; exit 2 ;;
+    esac
+    find "$p" -type d -exec chmod g+s {} +
+    ;;
+  *) sed -n '2,/^set -e/{/^#/p}' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
+esac

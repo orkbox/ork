@@ -1,0 +1,638 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ork Knowledgebase</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%230f1115'/%3E%3Ccircle cx='256' cy='256' r='172' fill='none' stroke='%235b8cff' stroke-width='40'/%3E%3Cpath d='M176 170h112a48 48 0 0 1 48 48v124H224a48 48 0 0 1-48-48z' fill='none' stroke='%23e6e8ee' stroke-width='28' stroke-linejoin='round'/%3E%3C/svg%3E">
+<script>
+  /* theme: "system" (default), "light" or "dark"; shared with the knowledgebase page */
+  (function () {
+    var mq = window.matchMedia("(prefers-color-scheme: light)");
+    function pref() { try { return localStorage.getItem("ork-theme") || "system"; } catch (e) { return "system"; } }
+    function apply() { var p = pref(); document.documentElement.dataset.theme =
+      p === "system" ? (mq.matches ? "light" : "dark") : p; }
+    apply();
+    mq.addEventListener("change", apply);
+    window.addEventListener("storage", function (e) { if (e.key === "ork-theme") apply(); });
+    window.orkTheme = { get: pref, apply: apply,
+      set: function (p) { try { localStorage.setItem("ork-theme", p); } catch (e) {} apply(); } };
+  })();
+</script>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --panel-2: #1f232c; --border: #2a2f3a;
+    --text: #e6e8ee; --muted: #8a92a3; --accent: #5b8cff; --accent-2: #7aa2ff;
+    --danger: #ef5b6b; --ok: #58d68d; --warn: #f0b35b;
+    --shadow: 0 8px 24px rgba(0,0,0,.4);
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  }
+  /* light mode: the orkbox.com palette ("the Ork web UI turned to light mode") */
+  :root { color-scheme: dark; }
+  :root[data-theme="light"] {
+    color-scheme: light;
+    --bg: #f6f8fc; --panel: #ffffff; --panel-2: #eef2f9; --border: #dfe4ee;
+    --text: #11141b; --muted: #5a6273; --accent: #2d5fe6; --accent-2: #2453d4;
+    --danger: #c2303e; --ok: #1d8a50; --warn: #a8650a;
+    --shadow: 0 1px 2px rgba(17,20,27,.06), 0 8px 24px rgba(17,20,27,.07);
+  }
+  .theme-btn { font-size: 15px !important; line-height: 1; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  a { color: var(--accent-2); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+
+  header.top { display: flex; align-items: center; gap: 12px; padding: 10px 16px;
+    border-bottom: 1px solid var(--border); background: var(--panel); position: sticky; top: 0; z-index: 5; }
+  .brand { display: flex; align-items: center; gap: 8px; font-weight: 600; white-space: nowrap; color: var(--text); }
+  .brand:hover { text-decoration: none; }
+  .brand i { width: 22px; height: 22px; border-radius: 6px; border: 3px solid var(--accent); display: inline-block; }
+  .search { flex: 1; min-width: 0; max-width: 560px; }
+  .search input { width: 100%; background: var(--panel-2); border: 1px solid var(--border);
+    border-radius: 6px; padding: 7px 10px; }
+  .search input:focus, input:focus, textarea:focus { outline: none; border-color: var(--accent); }
+  .top .sp { flex: 1; }
+  .top .who { color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .menu-btn { display: none; }
+  .side-nav { display: none; padding: 0 6px 10px; font-size: 13px; }
+
+  .btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 6px;
+    background: var(--accent); color: #fff; border: 1px solid var(--accent); cursor: pointer; font-size: 13px; white-space: nowrap; }
+  .btn:hover { background: var(--accent-2); text-decoration: none; }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .btn.sec { background: transparent; color: var(--text); border-color: var(--border); }
+  .btn.sec:hover { border-color: var(--accent); color: var(--accent-2); }
+  .btn.danger { background: transparent; color: var(--danger); border-color: transparent; }
+  .btn.danger:hover { border-color: var(--danger); }
+
+  .layout { display: grid; grid-template-columns: 290px minmax(0, 1fr); min-height: calc(100vh - 53px); }
+  aside { border-right: 1px solid var(--border); padding: 14px 10px 40px; overflow: auto;
+    position: sticky; top: 53px; height: calc(100vh - 53px); background: var(--bg); }
+  main { padding: 20px 28px 80px; min-width: 0; }
+
+  .tree-h { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .06em;
+    margin: 14px 6px 6px; display: flex; align-items: center; gap: 6px; }
+  .tree-h:first-child { margin-top: 0; }
+  .tree-h .add { margin-left: auto; color: var(--muted); cursor: pointer; border: none; background: none; font-size: 15px; padding: 0 4px; }
+  .tree-h .add:hover { color: var(--accent-2); }
+  .tree ul { list-style: none; margin: 0; padding-left: 12px; }
+  .tree > ul { padding-left: 0; }
+  .tree li > a, .tree summary { display: block; padding: 3px 8px; border-radius: 5px; color: var(--text);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+  .tree li > a:hover, .tree summary:hover { background: var(--panel-2); text-decoration: none; }
+  .tree li > a.cur { background: var(--panel-2); color: var(--accent-2); }
+  .tree summary { list-style: none; color: var(--muted); }
+  .tree summary::-webkit-details-marker { display: none; }
+  .tree summary::before { content: "▸ "; font-size: 10px; }
+  .tree details[open] > summary::before { content: "▾ "; }
+  .tree .proj > summary { color: var(--text); }
+  .tree .proj.empty > summary { color: var(--muted); }
+  .tree .tag { font-size: 10px; color: var(--muted); border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; margin-left: 4px; }
+
+  .crumbs { color: var(--muted); font-size: 12px; font-family: var(--mono); word-break: break-all; margin-bottom: 6px; }
+  .crumbs a { color: var(--muted); }
+  .doc-bar { display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  .doc-bar h1 { margin: 0; font-size: 24px; flex: 1; min-width: 200px; }
+  .doc-bar .acts { display: flex; gap: 6px; flex-wrap: wrap; }
+  .meta { color: var(--muted); font-size: 12px; margin: -6px 0 18px; }
+  .ro { font-size: 11px; color: var(--warn); border: 1px solid var(--warn); border-radius: 4px; padding: 0 5px; margin-left: 6px; }
+
+  .md { max-width: 860px; }
+  .md h1, .md h2, .md h3, .md h4 { margin: 18px 0 8px; }
+  .md h1 { font-size: 22px; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+  .md h2 { font-size: 18px; } .md h3 { font-size: 15px; }
+  .md p { margin: 8px 0; } .md ul, .md ol { padding-left: 22px; } .md li { margin: 2px 0; }
+  .md code { background: var(--panel-2); padding: 1px 5px; border-radius: 4px; font-family: var(--mono); font-size: 12.5px; }
+  .md pre { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; overflow: auto; }
+  .md pre code { background: transparent; padding: 0; }
+  .md blockquote { margin: 8px 0; padding: 2px 12px; border-left: 3px solid var(--border); color: var(--muted); }
+  .md table { border-collapse: collapse; margin: 8px 0; font-size: 13px; display: block; overflow-x: auto; }
+  .md th, .md td { border: 1px solid var(--border); padding: 5px 9px; text-align: left; }
+  .md th { background: var(--panel); }
+  .md img { max-width: 100%; }
+  .md hr { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
+  .md a.missing { color: var(--danger); border-bottom: 1px dashed var(--danger); }
+  .md a.ext::after { content: " ↗"; font-size: 11px; }
+
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin: 18px 0; max-width: 860px; }
+  .card h2 { margin: 0 0 10px; font-size: 14px; }
+  .linkcols { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+  .linkcols h3 { font-size: 12px; color: var(--muted); margin: 0 0 6px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+  .linkcols ul { margin: 0; padding-left: 18px; }
+  .linkcols .none { color: var(--muted); font-size: 12px; }
+
+  .list { max-width: 860px; }
+  .list .item { padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .list .item .t { font-weight: 600; }
+  .list .item .p { color: var(--muted); font-family: var(--mono); font-size: 12px; }
+  .list .item .s { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .list .item .s b { color: var(--text); }
+
+  .ed-tools { display: flex; flex-wrap: wrap; gap: 2px; padding: 6px; background: var(--panel); border: 1px solid var(--border); border-bottom: none; border-radius: 8px 8px 0 0; }
+  .ed-tools button { background: transparent; border: 1px solid transparent; color: var(--text); border-radius: 4px; padding: 3px 8px; cursor: pointer; font-size: 12px; }
+  .ed-tools button:hover { border-color: var(--border); background: var(--panel-2); }
+  .ed-tools .sep { width: 1px; background: var(--border); margin: 2px 4px; }
+  .ed-split { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--border); border-radius: 0 0 8px 8px; height: calc(100vh - 250px); min-height: 320px; }
+  .ed-split textarea { border: none; border-right: 1px solid var(--border); border-radius: 0 0 0 8px; resize: none;
+    background: var(--panel-2); padding: 12px; font-family: var(--mono); font-size: 13px; line-height: 1.5; height: 100%; width: 100%; }
+  .ed-split .md { overflow: auto; padding: 4px 16px; max-width: none; }
+  .ed-path { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
+  .ed-path input { flex: 1; min-width: 220px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 6px; padding: 7px 10px; font-family: var(--mono); font-size: 13px; }
+  .dirty { color: var(--warn); font-size: 12px; }
+  .msg { padding: 10px 12px; border-radius: 8px; margin: 10px 0; font-size: 13px; max-width: 860px; }
+  .msg.err { background: rgba(239, 91, 107, .12); border: 1px solid var(--danger); }
+  .msg.info { background: rgba(91, 140, 255, .1); border: 1px solid var(--accent); }
+
+  table.acc { border-collapse: collapse; width: 100%; max-width: 860px; font-size: 13px; }
+  table.acc th, table.acc td { border-bottom: 1px solid var(--border); padding: 8px 6px; text-align: left; vertical-align: middle; }
+  table.acc th { color: var(--muted); font-weight: 600; font-size: 12px; }
+
+  .center { max-width: 460px; margin: 12vh auto; text-align: center; }
+  .center p { color: var(--muted); }
+  .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--panel-2); border: 1px solid var(--border);
+    padding: 9px 14px; border-radius: 8px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 20; max-width: calc(100vw - 32px); }
+  .toast.show { opacity: 1; } .toast.ok { border-color: var(--ok); } .toast.err { border-color: var(--danger); }
+  .muted { color: var(--muted); }
+
+  @media (max-width: 820px) {
+    .layout { grid-template-columns: 1fr; }
+    aside { position: fixed; left: 0; top: 53px; width: 86vw; max-width: 320px; z-index: 6; transform: translateX(-100%);
+      transition: transform .2s; border-right: 1px solid var(--border); }
+    body.nav-open aside { transform: none; }
+    .menu-btn { display: inline-flex; }
+    main { padding: 16px 16px 80px; }
+    .top .who, .brand span, .top .nav-btn, .top .sp { display: none; }
+    .top { gap: 8px; }
+    .search { max-width: none; }
+    .side-nav { display: block; }
+    .ed-split { grid-template-columns: 1fr; height: auto; }
+    .ed-split textarea { min-height: 50vh; border-right: none; border-bottom: 1px solid var(--border); border-radius: 0; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <button class="btn sec menu-btn" id="menu" aria-label="Pages">☰</button>
+  <a class="brand" href="#/"><i></i><span>Knowledgebase</span></a>
+  <form class="search" id="search-form" role="search"><input id="q" type="search" placeholder="Search the knowledgebase…" autocomplete="off"></form>
+  <span class="sp"></span>
+  <a class="btn sec nav-btn" href="#/recent" title="Recent changes">Recent</a>
+  <a class="btn sec nav-btn" href="#/access" title="Project tokens and write access">Access</a>
+  <span class="who" id="who"></span>
+</header>
+<div class="layout" id="layout">
+  <aside id="side">
+    <div class="side-nav"><a href="#/recent">Recent changes</a> · <a href="#/access">Access</a></div>
+    <div class="tree" id="tree"><div class="muted">Loading…</div></div>
+  </aside>
+  <main id="main"></main>
+</div>
+<div class="toast" id="toast"></div>
+<script src="assets/snarkdown.js"></script>
+<script>
+"use strict";
+const KB_UI = "{{KB_UI_URL}}";
+// Served at <ork>/kb/ (through Ork's login) or at the service's own root: API calls are relative.
+const BASE = location.pathname.replace(/\/[^/]*$/, "");
+const $ = (id) => document.getElementById(id);
+const S = { docs: [], known: new Set(), projects: [], me: null, editor: null };
+
+function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]); }
+function el(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === "class") e.className = v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (v !== false && v != null) e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const k of kids.flat(Infinity)) if (k != null && k !== false) e.append(k.nodeType ? k : document.createTextNode(k));
+  return e;
+}
+let toastT;
+function toast(msg, kind) {
+  const t = $("toast"); t.textContent = msg; t.className = "toast show " + (kind || "");
+  clearTimeout(toastT); toastT = setTimeout(() => { t.className = "toast"; }, 3200);
+}
+const enc = (p) => p.split("/").map(encodeURIComponent).join("/");
+const fmtDate = (iso) => iso ? new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "";
+
+async function api(method, path, body, headers) {
+  const h = Object.assign({}, headers || {});
+  if (method !== "GET") h["X-KB-UI"] = "1";
+  let data;
+  if (body !== undefined) { h["Content-Type"] = "application/json"; data = JSON.stringify(body); }
+  const r = await fetch(BASE + path, { method, headers: h, body: data, credentials: "same-origin", cache: "no-store" });
+  const ct = r.headers.get("Content-Type") || "";
+  const out = ct.includes("json") ? await r.json().catch(() => ({})) : await r.text();
+  if (r.status === 401) { signin(); throw Object.assign(new Error("not signed in"), { status: 401 }); }
+  if (!r.ok) throw Object.assign(new Error((out && out.error) || r.status), { status: r.status, data: out });
+  return out;
+}
+
+function signin() {
+  $("side").hidden = true;
+  $("main").replaceChildren(el("div", { class: "center" },
+    el("h2", {}, "Open it from Ork"),
+    el("p", {}, "The Knowledgebase web pages are served by Ork, behind your Ork login."),
+    el("a", { class: "btn", href: KB_UI + location.hash }, "Open in Ork")));
+}
+
+// ---------- paths and links (same rules as the server) ----------
+function normPath(p) {
+  p = String(p || "").trim().replace(/^\/+|\/+$/g, "").replace(/\/+/g, "/");
+  if (p && !/\.md$/i.test(p)) p += ".md";
+  return p;
+}
+function resolveLink(base, target) {
+  let t = target.trim();
+  try { t = decodeURIComponent(t); } catch (e) {}
+  if (!t || t.startsWith("#") || /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(t)) return null;
+  t = t.split("#")[0].split("?")[0].trim();
+  if (!t) return null;
+  let cand;
+  if (t.startsWith("/") || t.startsWith("ork/") || t.startsWith("projects/")) cand = t.replace(/^\/+/, "");
+  else {
+    const parts = base.split("/").slice(0, -1);
+    for (const seg of t.split("/")) {
+      if (seg === "..") parts.pop(); else if (seg && seg !== ".") parts.push(seg);
+    }
+    cand = parts.join("/");
+  }
+  if (!/\.md$/i.test(cand)) cand += ".md";
+  return cand;
+}
+function titleOf(path) {
+  const d = S.docs.find((x) => x.path === path);
+  return d ? d.title : path.split("/").pop().replace(/\.md$/, "");
+}
+
+// Wiki links -> Markdown links, outside code spans and fences.
+function wikiToMd(md) {
+  const parts = md.split(/(^```[\s\S]*?^```[^\n]*$)/m);
+  return parts.map((seg, i) => {
+    if (i % 2 === 1) return seg;
+    return seg.split(/(`[^`\n]*`)/).map((s, j) => j % 2 === 1 ? s :
+      s.replace(/\[\[([^\[\]|#\n]+)(#[^\[\]|\n]*)?(?:\|([^\[\]\n]*))?\]\]/g, (_, target, anchor, label) => {
+        const lab = (label || target.split("/").pop().replace(/\.md$/i, "")).replace(/[\[\]]/g, "");
+        return `[${lab}](${target.trim()}${anchor || ""})`;
+      })).join("");
+  }).join("");
+}
+
+const ALLOWED = new Set(["P", "BR", "H1", "H2", "H3", "H4", "H5", "H6", "STRONG", "EM", "CODE", "PRE", "A", "IMG", "UL", "OL",
+  "LI", "BLOCKQUOTE", "HR", "TABLE", "THEAD", "TBODY", "TR", "TH", "TD"]);
+const ATTRS = { A: ["href"], IMG: ["src", "alt"], CODE: ["class"] };
+function sanitize(root) {
+  for (const n of Array.from(root.querySelectorAll("*"))) {
+    if (!ALLOWED.has(n.tagName)) { n.replaceWith(document.createTextNode(n.textContent)); continue; }
+    for (const a of Array.from(n.attributes)) {
+      if (!(ATTRS[n.tagName] || []).includes(a.name)) n.removeAttribute(a.name);
+    }
+    for (const a of ["href", "src"]) {
+      const v = n.getAttribute(a);
+      if (v != null && /^\s*(javascript|data|vbscript):/i.test(v) && !(a === "src" && /^data:image\//i.test(v))) n.removeAttribute(a);
+    }
+  }
+}
+function renderMd(md, base, into) {
+  const holder = document.createElement("div");
+  holder.innerHTML = typeof snarkdown === "function" ? snarkdown(wikiToMd(md)) : esc(md);
+  sanitize(holder);
+  for (const a of holder.querySelectorAll("a[href]")) {
+    const href = a.getAttribute("href");
+    if (/^(https?:|mailto:)/i.test(href)) { a.classList.add("ext"); a.target = "_blank"; a.rel = "noopener noreferrer"; continue; }
+    if (href.startsWith("#")) continue;
+    const r = resolveLink(base, href);
+    if (!r) continue;
+    a.setAttribute("href", "#/doc/" + enc(r));
+    if (!S.known.has(r)) { a.classList.add("missing"); a.title = "Not written yet: " + r; }
+    else a.title = r;
+  }
+  into.replaceChildren(...holder.childNodes);
+}
+
+// ---------- tree ----------
+async function loadTree() {
+  const t = await api("GET", "/api/tree");
+  S.docs = t.docs; S.projects = t.projects; S.known = new Set(t.docs.map((d) => d.path));
+  drawTree();
+}
+function nest(docs, strip) {
+  const root = { dirs: {}, files: [] };
+  for (const d of docs) {
+    const rest = d.path.slice(strip.length).split("/");
+    let n = root;
+    for (const seg of rest.slice(0, -1)) n = n.dirs[seg] = n.dirs[seg] || { dirs: {}, files: [] };
+    n.files.push(d);
+  }
+  return root;
+}
+function drawNode(n, cur, base) {
+  const ul = el("ul");
+  const files = n.files.slice().sort((a, b) => (b.path.endsWith("/index.md") - a.path.endsWith("/index.md")) || a.title.localeCompare(b.title));
+  for (const f of files) {
+    ul.append(el("li", {}, el("a", { href: "#/doc/" + enc(f.path), class: f.path === cur ? "cur" : "", title: f.path }, f.title)));
+  }
+  for (const k of Object.keys(n.dirs).sort()) {
+    const open = cur && cur.startsWith(base + k + "/");
+    const det = el("details", { open }, el("summary", {}, k), drawNode(n.dirs[k], cur, base + k + "/"));
+    ul.append(el("li", {}, det));
+  }
+  return ul;
+}
+function drawTree() {
+  const cur = currentDocPath();
+  const tree = $("tree");
+  tree.replaceChildren();
+  const shared = S.docs.filter((d) => d.path.startsWith("ork/"));
+  tree.append(el("div", { class: "tree-h" }, "Shared Documentation",
+    el("button", { class: "add", title: "New shared page", onclick: () => newPage("ork/") }, "+")));
+  tree.append(drawNode(nest(shared, "ork/"), cur, "ork/"));
+  tree.append(el("div", { class: "tree-h" }, "Projects"));
+  const ul = el("ul");
+  const projs = S.projects.slice().sort((a, b) => {
+    const ca = S.docs.some((d) => d.path.startsWith(`projects/${a.slug}/`)), cb = S.docs.some((d) => d.path.startsWith(`projects/${b.slug}/`));
+    return (cb - ca) || a.name.localeCompare(b.name);
+  });
+  for (const p of projs) {
+    const base = `projects/${p.slug}/`;
+    const docs = S.docs.filter((d) => d.path.startsWith(base));
+    const det = el("details", { class: "proj" + (docs.length ? "" : " empty"), open: cur && cur.startsWith(base) },
+      el("summary", { title: p.slug }, p.name, docs.length ? null : el("span", { class: "tag" }, "empty"),
+        p.deleted ? el("span", { class: "tag" }, "deleted") : null, p.archived ? el("span", { class: "tag" }, "archived") : null),
+      drawNode(nest(docs, base), cur, base),
+      el("ul", {}, el("li", {}, el("a", { href: "#/edit/" + enc(base + "index.md"), class: "muted", onclick: (e) => { if (docs.length) { e.preventDefault(); newPage(base); } } }, docs.length ? "+ New page" : "+ Start this section"))));
+    ul.append(el("li", {}, det));
+  }
+  tree.append(ul);
+}
+
+// ---------- routing ----------
+function currentDocPath() {
+  const m = location.hash.match(/^#\/(?:doc|edit|history)\/(.+)$/);
+  if (!m) return null;
+  try { return decodeURIComponent(m[1]).split("?")[0]; } catch (e) { return null; }
+}
+async function route() {
+  if (S.editor && S.editor.dirty && !location.hash.startsWith("#/edit/")) {
+    if (!confirm("Discard the unsaved changes?")) { history.back(); return; }
+  }
+  S.editor = null;
+  document.body.classList.remove("nav-open");
+  const h = location.hash || "#/";
+  const main = $("main");
+  try {
+    let m;
+    if (h === "#/" || h === "#") return await showDoc("ork/index.md", true);
+    if ((m = h.match(/^#\/doc\/(.+)$/))) return await showDoc(decodeURIComponent(m[1]));
+    if ((m = h.match(/^#\/edit\/(.+)$/))) return await showEditor(decodeURIComponent(m[1]));
+    if ((m = h.match(/^#\/history\/([^?]+)(?:\?rev=([0-9a-f]+))?$/))) return await showHistory(decodeURIComponent(m[1]), m[2]);
+    if ((m = h.match(/^#\/search\?q=(.*)$/))) return await showSearch(decodeURIComponent(m[1]));
+    if (h === "#/recent") return await showRecent();
+    if (h === "#/access") return await showAccess();
+    main.replaceChildren(el("p", { class: "muted" }, "Not found."));
+  } catch (e) {
+    if (e.status !== 401) main.replaceChildren(el("div", { class: "msg err" }, "Error: " + e.message));
+  } finally {
+    if (S.docs.length) drawTree();
+  }
+}
+
+function crumbs(path) {
+  const parts = path.split("/");
+  const out = el("div", { class: "crumbs" });
+  parts.forEach((p, i) => {
+    if (i) out.append(" / ");
+    const sub = parts.slice(0, i + 1).join("/");
+    if (i === parts.length - 1) out.append(p);
+    else if (sub === "ork") out.append(el("a", { href: "#/" }, "ork"));
+    else if (i === 1 && parts[0] === "projects") out.append(el("a", { href: "#/doc/" + enc(sub + "/index.md") }, p));
+    else out.append(p);
+  });
+  return out;
+}
+
+async function showDoc(path, home) {
+  path = normPath(path);
+  const main = $("main");
+  let d;
+  try { d = await api("GET", "/api/doc/" + enc(path) + "?meta=1"); }
+  catch (e) {
+    if (e.status !== 404) throw e;
+    const proj = path.match(/^projects\/([^/]+)\//);
+    main.replaceChildren(crumbs(path), el("div", { class: "doc-bar" }, el("h1", {}, titleOf(path))),
+      el("div", { class: "msg info" }, "This page does not exist yet.",
+        proj && path === `projects/${proj[1]}/index.md` ? " It is the home page of the project's section." : ""),
+      el("a", { class: "btn", href: "#/edit/" + enc(path) }, "Create it"));
+    return;
+  }
+  const acts = el("div", { class: "acts" },
+    el("a", { class: "btn", href: "#/edit/" + enc(path) }, "Edit"),
+    el("a", { class: "btn sec", href: "#/history/" + enc(path) }, "History"),
+    el("button", { class: "btn sec", onclick: () => movePage(path) }, "Move"),
+    el("button", { class: "btn danger", onclick: () => deletePage(path, d.etag) }, "Delete"));
+  const body = el("div", { class: "md" });
+  renderMd(d.content, path, body);
+  const firstH1 = body.firstElementChild && body.firstElementChild.tagName === "H1" ? body.firstElementChild : null;
+  if (firstH1) firstH1.remove();
+  const li = (arr, cls) => arr.length ? el("ul", {}, arr.map((p) => el("li", {}, el("a", { href: "#/doc/" + enc(p), class: cls || "", title: p }, cls ? p : titleOf(p))))) : el("div", { class: "none" }, "None");
+  main.replaceChildren(
+    crumbs(path),
+    el("div", { class: "doc-bar" }, el("h1", {}, d.title), acts),
+    el("div", { class: "meta" }, `Updated ${fmtDate(d.updated)} by ${d.author || "?"}`),
+    body,
+    el("div", { class: "card" }, el("div", { class: "linkcols" },
+      el("div", {}, el("h3", {}, "Links to"), li(d.links)),
+      el("div", {}, el("h3", {}, "Linked from"), li(d.backlinks)),
+      d.broken.length ? el("div", {}, el("h3", {}, "Broken links"), li(d.broken, "missing")) : null)));
+  if (home) main.append(await recentCard(8));
+  document.title = d.title + " · Ork Knowledgebase";
+  window.scrollTo(0, 0);
+}
+
+// ---------- editor (same toolbar and split preview as Ork's editor) ----------
+async function showEditor(path) {
+  path = normPath(path);
+  let d = null;
+  try { d = await api("GET", "/api/doc/" + enc(path) + "?meta=1"); }
+  catch (e) { if (e.status !== 404) throw e; }
+  const isNew = !d;
+  const initial = d ? d.content : `# ${path.split("/").pop().replace(/\.md$/, "").replace(/[-_]/g, " ")}\n\n`;
+  const ta = el("textarea", { spellcheck: "false", id: "ed-text" });
+  ta.value = initial;
+  const preview = el("div", { class: "md" });
+  const pathIn = el("input", { value: path, title: "Path (ork/… or projects/<slug>/…)", disabled: !isNew });
+  const dirty = el("span", { class: "dirty" });
+  const msgBox = el("div");
+  S.editor = { path, etag: d ? d.etag : "new", dirty: false, isNew };
+  const render = () => renderMd(ta.value, normPath(pathIn.value) || path, preview);
+  let deb;
+  const onChange = () => {
+    S.editor.dirty = ta.value !== initial;
+    dirty.textContent = S.editor.dirty ? "● unsaved" : "";
+    clearTimeout(deb); deb = setTimeout(render, 120);
+  };
+  const wrap = (pre, suf, ph) => {
+    const s = ta.selectionStart, e = ta.selectionEnd, sel = ta.value.substring(s, e) || ph || "";
+    ta.value = ta.value.substring(0, s) + pre + sel + suf + ta.value.substring(e);
+    ta.selectionStart = s + pre.length; ta.selectionEnd = s + pre.length + sel.length; ta.focus(); onChange();
+  };
+  const line = (pre) => {
+    const s = ta.selectionStart, ls = ta.value.lastIndexOf("\n", s - 1) + 1;
+    ta.value = ta.value.substring(0, ls) + pre + ta.value.substring(ls);
+    ta.selectionStart = ta.selectionEnd = s + pre.length; ta.focus(); onChange();
+  };
+  const tools = el("div", { class: "ed-tools" });
+  const buttons = [["H1", () => line("# ")], ["H2", () => line("## ")], ["H3", () => line("### ")], "|",
+    ["Bold", () => wrap("**", "**", "text")], ["Italic", () => wrap("*", "*", "text")], ["Code", () => wrap("`", "`", "code")], "|",
+    ["List", () => line("- ")], ["Numbered", () => line("1. ")], ["Quote", () => line("> ")], "|",
+    ["Link", () => { const u = prompt("URL"); if (u) wrap("[", `](${u})`, "text"); }],
+    ["Page link", () => { const p = prompt("Page path (e.g. ork/setup or projects/x/notes)"); if (p) wrap("[[" + p.replace(/\.md$/, ""), "]]", ""); }],
+    ["Code block", () => wrap("```\n", "\n```", "...")], ["Table", () => wrap("| Column | Column |\n|---|---|\n| ", " | |\n", "value")]];
+  for (const b of buttons) tools.append(b === "|" ? el("div", { class: "sep" }) : el("button", { type: "button", onclick: b[1] }, b[0]));
+  const save = async () => {
+    const target = normPath(pathIn.value);
+    msgBox.replaceChildren();
+    try {
+      const r = await api("PUT", "/api/doc/" + enc(target), { content: ta.value, base: isNew ? "new" : S.editor.etag });
+      S.editor.dirty = false;
+      toast(r.created ? "Page created" : r.changed ? "Saved" : "No changes", "ok");
+      await loadTree();
+      location.hash = "#/doc/" + enc(target);
+    } catch (e) {
+      if (e.status === 409) msgBox.replaceChildren(el("div", { class: "msg err" }, isNew ? "A page with this path already exists. " : "Someone (maybe an agent) changed this page while you were editing. ",
+        el("a", { href: "#/doc/" + enc(target), target: "_blank" }, "Open the current version"), " in a new tab, merge by hand, then save again with ",
+        el("button", { class: "btn sec", onclick: () => { S.editor.etag = (e.data && e.data.etag) || "*"; save(); } }, "Overwrite")));
+      else msgBox.replaceChildren(el("div", { class: "msg err" }, e.message));
+    }
+  };
+  ta.addEventListener("input", onChange);
+  ta.addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && e.key === "s") { e.preventDefault(); save(); } });
+  $("main").replaceChildren(
+    el("div", { class: "ed-path" }, pathIn, dirty,
+      el("button", { class: "btn", onclick: save }, isNew ? "Create" : "Save"),
+      el("a", { class: "btn sec", href: isNew ? "#/" : "#/doc/" + enc(path) }, "Cancel")),
+    msgBox, tools, el("div", { class: "ed-split" }, ta, preview));
+  render();
+  setTimeout(() => ta.focus(), 30);
+}
+
+function newPage(folder) {
+  const name = prompt("New page in " + folder + "\nName (letters, digits, - _ . and / for subfolders):", "");
+  if (!name) return;
+  const p = normPath(folder + name.trim().replace(/\s+/g, "-"));
+  location.hash = "#/edit/" + enc(p);
+}
+async function movePage(path) {
+  const to = prompt("Move / rename to:", path);
+  if (!to || normPath(to) === path) return;
+  try {
+    const r = await api("POST", "/api/move", { from: path, to: normPath(to) });
+    toast("Moved" + (r.stale_backlinks.length ? ` · ${r.stale_backlinks.length} page(s) still link to the old path` : ""), "ok");
+    await loadTree(); location.hash = "#/doc/" + enc(r.path);
+  } catch (e) { toast("Move failed: " + e.message, "err"); }
+}
+async function deletePage(path, etag) {
+  if (!confirm(`Delete ${path}?\nIt stays in the history and can be restored from there.`)) return;
+  try {
+    await api("DELETE", "/api/doc/" + enc(path), undefined, { "If-Match": etag });
+    toast("Deleted", "ok"); await loadTree(); location.hash = "#/";
+  } catch (e) { toast("Delete failed: " + e.message, "err"); }
+}
+
+// ---------- history, recent, search, access ----------
+async function showHistory(path, rev) {
+  path = normPath(path);
+  const h = await api("GET", "/api/history/" + enc(path));
+  const main = $("main");
+  const list = el("div", { class: "list" }, h.history.length ? h.history.map((c, i) => el("div", { class: "item" },
+    el("div", { class: "t" }, el("a", { href: `#/history/${enc(path)}?rev=${c.rev}` }, c.message), i === 0 ? el("span", { class: "tag ro", style: "color:var(--ok);border-color:var(--ok)" }, "current") : null),
+    el("div", { class: "s" }, `${fmtDate(c.date)} · ${c.author} · ${c.rev.slice(0, 8)}`))) : el("p", { class: "muted" }, "No history."));
+  const parts = [crumbs(path), el("div", { class: "doc-bar" }, el("h1", {}, "History: " + titleOf(path)),
+    el("div", { class: "acts" }, el("a", { class: "btn sec", href: "#/doc/" + enc(path) }, "Back to the page")))];
+  if (rev) {
+    const old = await api("GET", `/api/doc/${enc(path)}?rev=${rev}&meta=1`);
+    const body = el("div", { class: "md" }); renderMd(old.content, path, body);
+    parts.push(el("div", { class: "card" }, el("div", { class: "row", style: "display:flex;gap:8px;align-items:center;margin-bottom:8px" },
+      el("strong", { style: "flex:1" }, "Version " + rev.slice(0, 8)),
+      el("button", { class: "btn", onclick: async () => {
+        if (!confirm("Restore this version? It becomes a new change on top of the history.")) return;
+        try { await api("PUT", "/api/doc/" + enc(path), { content: old.content, message: `Restore ${path} to ${rev.slice(0, 8)}` }); toast("Restored", "ok"); await loadTree(); location.hash = "#/doc/" + enc(path); }
+        catch (e) { toast("Restore failed: " + e.message, "err"); }
+      } }, "Restore this version")), body));
+  }
+  parts.push(list);
+  main.replaceChildren(...parts);
+}
+async function recentCard(n) {
+  const r = await api("GET", "/api/recent?limit=" + n);
+  return el("div", { class: "card" }, el("h2", {}, "Recent changes"), el("div", { class: "list" }, r.changes.map(changeItem)),
+    el("a", { href: "#/recent", style: "font-size:12px" }, "All recent changes →"));
+}
+function changeItem(c) {
+  return el("div", { class: "item" },
+    el("div", { class: "s" }, el("b", {}, c.author), " · ", fmtDate(c.date), " · ", c.message),
+    el("div", {}, c.paths.map((p, i) => [i ? ", " : "", p.status === "D" ? el("span", { class: "muted" }, p.path + " (deleted)") : el("a", { href: "#/doc/" + enc(p.path) }, p.path)])));
+}
+async function showRecent() {
+  const r = await api("GET", "/api/recent?limit=100");
+  $("main").replaceChildren(el("div", { class: "doc-bar" }, el("h1", {}, "Recent changes")),
+    el("div", { class: "list" }, r.changes.length ? r.changes.map(changeItem) : el("p", { class: "muted" }, "Nothing yet.")));
+}
+async function showSearch(q) {
+  $("q").value = q;
+  const r = await api("GET", "/api/search?limit=50&q=" + encodeURIComponent(q));
+  const hl = (text) => {
+    const terms = q.toLowerCase().match(/[\w.-]+/g) || [];
+    const out = el("div", { class: "s" });
+    let rest = text;
+    const rx = terms.length ? new RegExp("(" + terms.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")", "ig") : null;
+    if (!rx) { out.textContent = text; return out; }
+    rest.split(rx).forEach((part, i) => out.append(i % 2 ? el("b", {}, part) : part));
+    return out;
+  };
+  $("main").replaceChildren(el("div", { class: "doc-bar" }, el("h1", {}, `Search: ${q}`)),
+    el("div", { class: "list" }, r.results.length ? r.results.map((x) => el("div", { class: "item" },
+      el("div", { class: "t" }, el("a", { href: "#/doc/" + enc(x.path) }, x.title)), el("div", { class: "p" }, x.path), hl(x.snippet)))
+      : el("p", { class: "muted" }, "No results.")));
+}
+async function showAccess() {
+  const r = await api("GET", "/api/access");
+  const rows = r.projects.map((p) => {
+    const cb = el("input", { type: "checkbox", checked: p.can_write_shared, disabled: !p.token });
+    cb.addEventListener("change", async () => {
+      try { await api("POST", "/api/access", { slug: p.slug, can_write_shared: cb.checked }); toast("Saved", "ok"); }
+      catch (e) { cb.checked = !cb.checked; toast(e.message, "err"); }
+    });
+    const rot = el("button", { class: "btn sec", onclick: async () => {
+      if (!confirm(`Issue a new token for ${p.name}? The old one stops working at once; the new one is written to the project's .ork/kb-token.`)) return;
+      try { await api("POST", "/api/access", { slug: p.slug, rotate: true }); toast("New token issued", "ok"); showAccess(); }
+      catch (e) { toast(e.message, "err"); }
+    } }, p.token ? "New token" : "Issue token");
+    return el("tr", {}, el("td", {}, el("div", {}, p.name), el("div", { class: "muted", style: "font-family:var(--mono);font-size:11px" }, p.slug)),
+      el("td", {}, p.token ? "✓ " + fmtDate(p.since) : el("span", { class: "muted" }, "none")),
+      el("td", {}, el("label", {}, cb, " may edit Shared Documentation")), el("td", {}, rot));
+  });
+  $("main").replaceChildren(el("div", { class: "doc-bar" }, el("h1", {}, "Access")),
+    el("p", { class: "muted", style: "max-width:860px" }, "Every project's agent has a token in its folder (.ork/kb-token). A token reads the whole knowledgebase and writes only in its project's section; tick the box to also let it edit the Shared Documentation. You (signed in from Ork) can edit every page."),
+    el("table", { class: "acc" }, el("thead", {}, el("tr", {}, el("th", {}, "Project"), el("th", {}, "Token"), el("th", {}, "Shared docs"), el("th", {}, ""))), el("tbody", {}, rows)));
+}
+
+// ---------- start ----------
+$("search-form").addEventListener("submit", (e) => { e.preventDefault(); const q = $("q").value.trim(); if (q) location.hash = "#/search?q=" + encodeURIComponent(q); });
+$("menu").addEventListener("click", () => document.body.classList.toggle("nav-open"));
+window.addEventListener("hashchange", route);
+window.addEventListener("beforeunload", (e) => { if (S.editor && S.editor.dirty) { e.preventDefault(); e.returnValue = ""; } });
+(async () => {
+  try {
+    S.me = await api("GET", "/api/whoami");
+    if (S.me.kind !== "web") { signin(); return; }
+    $("who").textContent = S.me.user;
+    await loadTree();
+    route();
+  } catch (e) { if (e.status !== 401) $("main").textContent = "Error: " + e.message; }
+})();
+</script>
+</body>
+</html>

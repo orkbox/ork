@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# ork-seat-chat — what Ork's user may run as the pool seat user (docs/pools.md: seat user).
+#
+# install.sh copies it to /usr/local/sbin (owned by root) with its settings in
+# /etc/ork-seat-chat/<instance>.conf (owned by root), and allows Ork's user to run it with sudo as
+# the seat user only (sudoers: Ork -> <instance>-seat, this helper; never as root):
+#
+#   ork-seat-chat <instance> start          start the seat chats' tmux server on
+#                                           <ORK_HOME>/run/tmux-seat/tmux.sock (Ork on its access
+#                                           list, socket 0660 with Ork's group); Ork runs this inside
+#                                           a scope of its user manager with the chats' limits
+#   ork-seat-chat <instance> access         put Ork on that server's access list again
+#   ork-seat-chat <instance> token <slug>   write stdin to <seat>/.ork/pool-token (0600, the seat's)
+#   ork-seat-chat <instance> clear <slug>   delete everything inside a seat folder (Ork removes the
+#                                           folder itself, which is its own)
+#
+# It runs with the seat user's rights only: paths come from the root-owned settings, never from Ork.
+set -euo pipefail
+
+inst="${1:-}"; cmd="${2:-}"
+[[ "$inst" =~ ^[a-z][a-z0-9-]{0,30}$ ]] || { echo "invalid instance" >&2; exit 2; }
+conf="/etc/ork-seat-chat/$inst.conf"
+[ -f "$conf" ] && [ "$(stat -c %u "$conf")" = 0 ] || { echo "no root-owned $conf" >&2; exit 2; }
+# shellcheck source=/dev/null
+. "$conf"
+[ "$(id -un)" = "$SEAT_USER" ] || { echo "runs as $SEAT_USER only" >&2; exit 3; }
+[ "${SUDO_USER:-}" = "$SVC_USER" ] || { echo "only $SVC_USER may use this" >&2; exit 3; }
+umask 007
+
+seat_env=(HOME="$SEAT_HOME" USER="$SEAT_USER" LOGNAME="$SEAT_USER" SHELL=/bin/bash
+          LANG="${LANG:-C.UTF-8}" TERM=xterm-256color
+          PATH="$SEAT_HOME/.local/bin:/usr/local/bin:/usr/bin:/bin"
+          ORK_INSTANCE="$inst" ORK_HOME="$ORK_HOME" ORK_RUN_MODE=user ORK_PORT="$ORK_PORT")
+
+seat_dir() {
+  local slug="$1"
+  [[ "$slug" =~ ^[a-z0-9][a-z0-9_-]{0,49}$ ]] || { echo "invalid seat" >&2; exit 2; }
+  local d="$SEATS_DIR/$slug"
+  [ -d "$d" ] && [ ! -L "$d" ] || { echo "no such seat folder" >&2; exit 4; }
+  printf '%s' "$d"
+}
+
+case "$cmd" in
+  start)
+    [ -L "$SEAT_TMUX_DIR" ] && { echo "$SEAT_TMUX_DIR is a symlink" >&2; exit 4; }
+    sock="$SEAT_TMUX_DIR/tmux.sock"
+    if ! tmux -S "$sock" server-access -l >/dev/null 2>&1; then     # no server answers yet
+      cd "$SEAT_HOME"
+      env -i "${seat_env[@]}" tmux -S "$sock" -f "$TMUX_CONF" start-server
+    fi
+    tmux -S "$sock" server-access -a "$SVC_USER"
+    chgrp "$SVC_GROUP" "$sock"
+    chmod 660 "$sock"
+    ;;
+  access)
+    sock="$SEAT_TMUX_DIR/tmux.sock"
+    tmux -S "$sock" server-access -a "$SVC_USER"
+    chgrp "$SVC_GROUP" "$sock"
+    chmod 660 "$sock"
+    ;;
+  token)
+    d="$(seat_dir "${3:-}")"
+    [ -L "$d/.ork" ] && { echo ".ork is a symlink" >&2; exit 4; }
+    mkdir -p "$d/.ork"
+    umask 077
+    tmp="$(mktemp "$d/.ork/.pool-token.XXXXXX")"
+    head -c 200 > "$tmp"
+    chmod 600 "$tmp"
+    mv -f "$tmp" "$d/.ork/pool-token"
+    ;;
+  clear)
+    d="$(seat_dir "${3:-}")"
+    chmod -R u+rwX "$d" 2>/dev/null || true
+    find "$d" -mindepth 1 -depth -delete
+    ;;
+  *)
+    echo "usage: ork-seat-chat <instance> start|access|token <slug>|clear <slug>" >&2
+    exit 2
+    ;;
+esac
