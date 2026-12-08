@@ -39,7 +39,7 @@ class Grok(Harness):
 
 # ---- custom endpoint: [model.<name>] in ~/.grok/config.toml ----
 import re as _re
-import tomllib as _toml
+from . import _tomlblock as _toml
 from . import endpoints as _ep
 
 _BEGIN, _END = "# ORK:BEGIN custom endpoints (managed by Ork)", "# ORK:END"

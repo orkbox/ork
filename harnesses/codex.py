@@ -44,7 +44,7 @@ class Codex(Harness):
 
 # ---- custom endpoint: [model_providers.<id>] in ~/.codex/config.toml ----
 import re as _re
-import tomllib as _toml
+from . import _tomlblock as _toml
 
 _BEGIN, _END = "# ORK:BEGIN custom endpoints (managed by Ork)", "# ORK:END"
 
