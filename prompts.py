@@ -27,6 +27,9 @@ PROMPTS = {
                          "{harness_notes}": "the notes of the chat's harness (the "
                                             "«Harness notes» prompts below)",
                          "{group_context_where}": "where that harness finds the workspace context",
+                         "<!-- if NAME -->…<!-- endif -->": "text kept only where this installation "
+                                    "has NAME: apps, chat-limits, root-chats, root, user-mode, "
+                                    "single-user (!NAME: where it has not)",
                          **_HARNESS_PH},
         "default": BASE_DIR / "shared_context.md",
         "applies": "Immediately, for every chat (next time it reads its instructions).",

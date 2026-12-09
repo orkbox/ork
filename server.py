@@ -1136,7 +1136,7 @@ def _terminal_alive(slug):
 # Projects with "run as root" (user mode): their chats live in a tmux server of root's, started
 # by the root helper (install.sh puts it in /usr/local/sbin, owned by root), on a socket in
 # /run that only root and Ork's group can open. Ork is on that server's access list.
-ROOT_HELPER = "/usr/local/sbin/ork-root-chat"
+ROOT_HELPER = config.ROOT_HELPER
 ROOT_SOCK = Path(f"/run/{config.INSTANCE}-rootchat/tmux.sock")
 
 
@@ -1214,7 +1214,10 @@ def set_run_as_root(slug, enabled, username):
     if not p:
         raise ValueError("no such project")
     if not config.USER_MODE:
-        raise ValueError("this installation runs every chat as root already (--run-as-root)")
+        raise ValueError("this installation runs every chat as root already (--run-as-root)"
+                         if config.IS_ROOT else "this installation has no root: chats cannot run as root")
+    if enabled and not config.features()["root-chats"]:
+        raise ValueError("this installation cannot run chats as root (no root helper: run install.sh)")
     if enabled and p.get("pool_seat"):
         raise ValueError("a pool seat project works for another Ork: it never runs as root")
     if bool(p.get("run_as_root")) == bool(enabled):
@@ -4190,7 +4193,9 @@ def system_info():
             "paths": {"ork_home": str(config.CODE_DIR), "uploads": str(config.UPLOAD_DIR)},
             "kb": kb.status(),
             "run": {"mode": config.RUN_MODE, "service_user": config.SERVICE_USER,
-                    "harness_user": config.HARNESS_USER or config.SERVICE_USER}}
+                    "harness_user": config.HARNESS_USER or config.SERVICE_USER,
+                    "root": config.IS_ROOT, "label": config.run_label()},
+            "features": config.features()}
 
 
 def _startup_update_check():
@@ -4253,9 +4258,7 @@ def main():
 
     atexit.register(shutdown_all_terminals)
     signal.signal(signal.SIGTERM, lambda *a: (shutdown_all_terminals(), sys.exit(0)))
-    print(f"Ork {updates.current_version() or '(no VERSION file)'}"
-          + (f" — runs as {config.SERVICE_USER}, chats and apps as {config.HARNESS_USER}" if config.USER_MODE
-             else " — runs as root (chats and apps too)"), flush=True)
+    print(f"Ork {updates.current_version() or '(no VERSION file)'} — {config.run_label()}", flush=True)
     note = updates.message()
     if note:
         print(note, flush=True)

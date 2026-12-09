@@ -6,6 +6,18 @@ All notable changes to Ork are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Ork shows only what the installation can do. Without the root helper (`--run-as-root`, or a
+  container with no root) "Run as root" is not offered. Without systemd, the web UI hides Web
+  apps and Scheduled jobs, and chats are told that `appctl` and per-chat memory limits are not
+  available. The default knowledgebase pages and the shared context use `<!-- if NAME -->`
+  blocks for this (documented in Settings → Prompts).
+- The startup log says which user Ork really runs as (it said "runs as root" in any single-user
+  installation).
+- An installation that is not a git clone no longer reports "Update check failed" nor offers
+  update.sh: it checks `ORK_UPDATE_REMOTE` when set and says to update the image.
+
 ## [0.1.0] - 2026-12-08
 
 First public release.

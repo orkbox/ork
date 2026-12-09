@@ -20,15 +20,22 @@ leave public routing, other projects and Ork itself to you unless you ask.
 
 ## Services and apps
 
+<!-- if !apps -->
+This installation has no systemd (for example a container): there are no project apps nor
+scheduled jobs, and `appctl.py` does not work. A program can run while the chat uses it (with
+`timeout`), not stay up on its own; ask whoever installed Ork if you need a permanent service.
+<!-- endif -->
+<!-- if apps -->
 - **"Keep this running."** The agent installs it with `appctl.py install` (restart on failure,
   memory limit, logs in the project, keys from the vault) on a port above 19000, bound to the
   server only. It appears in Settings → Services → Web apps.
 - **"Make it public at app.example.com."** Public routing (nginx, TLS) is global configuration:
-  the agent prepares the details, you decide and apply it (or allow the agent explicitly, in a
-  project that runs as root).
+  the agent prepares the details, you decide and apply it<!-- if root-chats --> (or allow the agent explicitly, in a
+  project that runs as root)<!-- endif -->.
 - **"Why is my app down?"** `appctl.py status|logs NAME`, restart, fix, report.
 - **"Run this every night."** A periodic job as a systemd timer of the agents' user (ask first);
   it shows in Settings → Services → Scheduled jobs.
+<!-- endif -->
 
 ## Files, reports, history
 
@@ -56,6 +63,7 @@ leave public routing, other projects and Ork itself to you unless you ask.
 - **"Ask the model of the compute seat."** A project linked to a compute seat calls it with
   `team.py ask`.
 
+<!-- if root-chats -->
 ## Run a project as root (and the risks)
 
 Some work needs the whole server: installing system packages, changing `/etc`, nginx, other
@@ -71,6 +79,7 @@ services, Ork itself. Ork never gives that to agents by default.
   reads), the attacker gets root. **Turn it off as soon as the job is done** (same switch; the
   chat goes back to the agents' user and resumes).
 
+<!-- endif -->
 ## An "Ork Support" project
 
 A project dedicated to looking after Ork itself and the server, used only when something is wrong.
@@ -81,15 +90,22 @@ A project dedicated to looking after Ork itself and the server, used only when s
    anything; change Ork, `/etc` or other projects only after I say so; never print secret values;
    note every change in `projects/ork-support/changes` with how to undo it; no package upgrades
    without asking.*
+<!-- if root-chats -->
 3. Turn on **Run as root** only for a session that needs it, and off afterwards. Without root it
    can still read its own logs and check apps (`appctl.py list`, `df -h`, `free -m`).
 4. Useful things to ask it: *"Why is project X's chat not starting?"*, *"Ork shows Disconnected"*,
    *"the disk is full: what can go?"*, *"check the backups"*, *"read Ork's logs for errors since
    this morning"* (as root: `journalctl --user-unit=<instance>.service` for Ork's user),
    *"is the certificate about to expire?"*.
+<!-- endif -->
+<!-- if !root-chats -->
+3. Useful things to ask it: *"Why is project X's chat not starting?"*, *"Ork shows Disconnected"*,
+   *"the disk is full: what can go?"*, *"check the backups"*, *"read Ork's logs for errors since
+   this morning"* (`{ork_home}/logs`), *"is the certificate about to expire?"*.
+<!-- endif -->
 
 ## Things only you do
 
 Creating and deleting projects (unless a graph master may add nodes), assigning keys to other
-projects, turning root on, opening a pool and its keys, public routing, updates of Ork, restoring
+projects, <!-- if root-chats -->turning root on, <!-- endif -->opening a pool and its keys, public routing, updates of Ork, restoring
 backups, inviting people. An agent may prepare them and tell you exactly where to click.

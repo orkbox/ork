@@ -12,7 +12,7 @@ the user edits at `{ork_url}/kb/`.
 - [[ork/introduction|Introduction to Ork]]: what Ork is, the words (project, harness, workspace,
   graph, pool, vault…) and how they fit.
 - [[ork/web-ui|The web interface]]: a map of the screens.
-- [[ork/how-to|Things Ork can do for you]]: keys, services, files, root mode, a support project.
+- [[ork/how-to|Things Ork can do for you]]: keys, <!-- if apps -->services, <!-- endif -->files, <!-- if root-chats -->root mode, <!-- endif -->a support project.
 - [[ork/ork-guide|Guide to Ork]]: how Ork works, one page per topic (projects, apps, vault,
   workspace graph, pools, remote hosts, backups).
 - [[ork/resources/index|Resources]]: the vault entries; machines and services with usage notes

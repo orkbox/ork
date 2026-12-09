@@ -7,6 +7,10 @@ it in a systemd unit of its own, because install.sh restarts Ork.
 
 The options of the installation come from install.conf, written by install.sh. A private
 repository is read with a vault entry (UPDATE_CREDENTIAL there), never copied out of the vault.
+
+An installation that is not a git clone (a container image, a package) is updated where it came
+from: Ork only tells the user about new releases, read from ORK_UPDATE_REMOTE (a repository URL)
+when it is set, and never offers to update itself.
 """
 
 import json
@@ -30,8 +34,33 @@ TAG_RE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
 GIT_TIMEOUT = 30
 
 
+def is_clone():
+    return (config.CODE_DIR / ".git").exists()
+
+
+def remote():
+    """Where the releases are read: the clone's origin, or ORK_UPDATE_REMOTE for an installation
+    that is not a git clone; "" = nowhere (no checks)."""
+    return "origin" if is_clone() else os.environ.get("ORK_UPDATE_REMOTE", "").strip()
+
+
+NOT_A_CLONE = ("Ork was installed from an image or a package, not from a git clone: "
+               "update it there (for a container, pull the new image)")
+
+
+def checks_off():
+    """Why there are no automatic checks, or "" when there are."""
+    if not remote():
+        return "not a git clone and ORK_UPDATE_REMOTE is not set"
+    if not check_every():
+        return "ORK_UPDATE_CHECK_HOURS=0"
+    return ""
+
+
 def check_every():
     """Seconds between checks; 0 = no automatic checks."""
+    if not remote():
+        return 0
     try:
         return max(0.0, float(os.environ.get("ORK_UPDATE_CHECK_HOURS", "12"))) * 3600
     except ValueError:
@@ -99,7 +128,10 @@ def _git_env():
 def remote_releases():
     """Release tags on the remote (newest first), without fetching anything."""
     env, opts = _git_env()
-    r = subprocess.run(["git", *opts, "ls-remote", "--tags", "--refs", "origin"],
+    where = remote()
+    if not where:
+        raise RuntimeError(checks_off())
+    r = subprocess.run(["git", *opts, "ls-remote", "--tags", "--refs", where],
                        cwd=config.CODE_DIR, env=env, capture_output=True, text=True,
                        timeout=GIT_TIMEOUT)
     if r.returncode != 0:
@@ -153,7 +185,9 @@ def message(state=None):
     if not s["available"]:
         return ""
     how = f"sudo {UPDATE_SH}" + ("" if config.NO_WEB_UI else ", or Settings → Updates in the web UI")
-    if config.USER_MODE:
+    if not is_clone():
+        how = "the image or package Ork was installed from (for a container, pull the new image)"
+    elif config.USER_MODE:
         how = f"{UPDATE_SH} (as {config.SERVICE_USER or 'Ork' + chr(39) + 's user'} or root)" + \
               ("" if config.NO_WEB_UI else ", or Settings → Updates in the web UI")
     return f"Update available: Ork {s['latest']} (installed {s['current'] or 'unknown'}). Update with: {how}"
@@ -176,6 +210,8 @@ def check_if_due():
 
 def configured():
     """Why updates cannot run from here, or "" if they can."""
+    if not is_clone():
+        return NOT_A_CLONE
     if not UPDATE_SH.exists():
         return "update.sh is missing"
     if not INSTALL_CONF.exists():
@@ -213,7 +249,8 @@ def _tail(path, n=60):
 def status(do_check=False):
     s = check() if do_check else cached()
     s.update({"unavailable": configured(), "running": running(), "last": _read_json(LAST_FILE),
-              "log": _tail(RUN_LOG), "check_every_hours": check_every() / 3600})
+              "log": _tail(RUN_LOG), "check_every_hours": check_every() / 3600,
+              "checks_off": checks_off()})
     return s
 
 

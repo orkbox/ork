@@ -36,8 +36,15 @@ project rules are refreshed when the vault changes, when a chat starts and every
 ## Chats and continuity
 
 - Opening a project resumes its last conversation; "New chat" starts a fresh one.
+<!-- if chat-limits -->
 - Each chat runs in a systemd scope with a memory limit; a process above it is killed inside the
-  chat, Ork keeps running. Chats with no output and no viewer for 6 hours are closed.
+  chat, Ork keeps running.
+<!-- endif -->
+<!-- if !chat-limits -->
+- Chats have no memory limit of their own here: a runaway process can take the memory of Ork
+  and of the other chats, so run heavy commands with `timeout` and watch `free -m`.
+<!-- endif -->
+- Chats with no output and no viewer for 6 hours are closed.
 - `/wrap` closes a block of work: durable knowledge to the knowledgebase, the status section
   rewritten (≤ 30 lines, older items to `projects/<slug>/status-history`), the project file
   kept under ~4 KB, a commit.

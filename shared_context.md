@@ -49,11 +49,24 @@ per page, `projects/<slug>/index` as home. **Never write secrets.** If it does n
 
 ## Services and resources
 
+<!-- if apps -->
 - **No hand-started servers** (`nohup`, `&`, tmux): apps that stay up use
   `python3 {ork_home}/appctl.py install …` (`ork/apps`); ports above 19000 on `127.0.0.1`;
   public routing only with the user.
+<!-- endif -->
+<!-- if !apps -->
+- **No permanent services here** (no systemd: `appctl` does not work): never leave servers running
+  (`nohup`, `&`, tmux); start one only for a check, with `timeout`, on a port above 19000 on
+  `127.0.0.1`. If the user needs an app that stays up, say this installation cannot host it.
+<!-- endif -->
+<!-- if chat-limits -->
 - Server: {host_ram} RAM, {host_cpus} vCPU. Chats are killed above {chat_memory_max}: do not work
   around it. Heavy commands with `timeout`; check for orphan processes.
+<!-- endif -->
+<!-- if !chat-limits -->
+- Server: {host_ram} RAM, {host_cpus} vCPU, shared with Ork and the other chats (no per-chat
+  memory limit here). Heavy commands with `timeout`; check for orphan processes.
+<!-- endif -->
 - Keep `requirements.txt` / `package.json` current (`.venv`, `node_modules` are not backed up).
 - Reports and HTML pages are complete files in the project folder, never published outside.
 - Reply in the user's language. Check current library documentation rather than memory.
