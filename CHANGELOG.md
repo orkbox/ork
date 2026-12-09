@@ -6,6 +6,8 @@ All notable changes to Ork are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-09
+
 ### Changed
 
 - Ork shows only what the installation can do. Without the root helper (`--run-as-root`, or a
@@ -59,5 +61,6 @@ First public release.
 - **Headless mode** (`--no-web-ui`) for API-only installations, for clients such as
   [ork-cli](https://github.com/orkbox/ork-cli) (released separately).
 
-[Unreleased]: https://github.com/orkbox/ork/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/orkbox/ork/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/orkbox/ork/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/orkbox/ork/releases/tag/v0.1.0
