@@ -95,7 +95,8 @@ Set in the systemd unit by `install.sh`; change them by re-running it with other
 | `ORK_KB_PORT` | `19700` | Port of the knowledgebase service |
 | `ORK_VAULT_KEY` | `/etc/<instance>/vault.key` | Vault key file |
 | `HOME` | `/var/lib/<instance>` (root mode: root's home) | Home of Ork's user; in root mode also of the chats (harness logins and settings) |
-| `ORK_RUN_MODE` | `root` when unset | `user` (written by `install.sh`): Ork runs as its own user, chats and apps as `ORK_HARNESS_USER` |
+| `ORK_RUN_MODE` | single-user when unset | `user` (written by `install.sh`): Ork runs as its own user, chats and apps as `ORK_HARNESS_USER`. Unset: one user runs Ork and the chats — root with `--run-as-root`, or an unprivileged user (e.g. a container). What the UI, the default knowledgebase pages and the shared context offer follows what the installation can do (root helper, systemd): `<!-- if NAME -->` blocks, see Settings → Prompts |
+| `ORK_ROOT_HELPER` | `/usr/local/sbin/ork-root-chat` | The root-owned helper of "Run as root" (user mode); without it the option is not offered |
 | `ORK_HARNESS_USER` | `<instance>-harness` | User of the chats, harnesses and project apps (user mode); its HOME holds the harness logins |
 | `ORK_SERVICE_ROOTS` | the projects folder | Colon-separated folders: systemd units working there appear in Settings → Services even if not made by `appctl.py` |
 | `ORK_LLM_ENTRY` | `LOCAL_LLM` | Vault entry describing the self-hosted LLM used by `llm.py` |
@@ -106,6 +107,7 @@ Set in the systemd unit by `install.sh`; change them by re-running it with other
 | `ORK_CHAT_MEMORY_HIGH`, `ORK_CHAT_MEMORY_MAX` | the variables above | Override the chat memory limits |
 | `ORK_NO_SCHEDULER` | unset | `1` for test instances: no autosave, backups or service installation |
 | `ORK_UPDATE_CHECK_HOURS` | `12` | Hours between checks for new releases; `0` = no automatic checks (see Updates in installation.md) |
+| `ORK_UPDATE_REMOTE` | — | For an installation that is not a git clone (a container image, a package): the repository URL whose release tags Ork checks. Ork then only reports new releases (update the image); unset, it checks nothing |
 | `ORK_NO_WEB_UI` | unset | `1` = headless: no web UI pages (Ork's and the knowledgebase's), the HTTP API is unchanged (set by `install.sh --no-web-ui`) |
 
 ## Data layout

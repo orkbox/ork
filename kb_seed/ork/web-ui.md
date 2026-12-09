@@ -31,7 +31,7 @@ system, ☀ light, ☾ dark; also in Settings → Other → Appearance). The ORK
 | **Project Vault** | The keys this project's chat may use: assign or unassign entries |
 | **Conversation** | The chat as text, with its history |
 | **Pool** | Only for pool seat projects: incoming tasks, approve, limits, pause, leave |
-| **Settings** | Name, description, harness, **Run as root**, archive, delete |
+| **Settings** | Name, description, harness, <!-- if root-chats -->**Run as root**, <!-- endif -->archive, delete |
 
 ## Graph Editor (a workspace with Enable Graph on)
 
@@ -52,9 +52,9 @@ become knowledgebase pages under `ork/resources/`.
 
 | Tab | Inside |
 |---|---|
-| **Services** | Server (CPU, memory, disk), Web apps (start, stop, logs, public URL), Open chats, Harnesses (install, update, log in), Remote hosts, Scheduled jobs |
+| **Services** | Server (CPU, memory, disk), <!-- if apps -->Web apps (start, stop, logs, public URL), <!-- endif -->Open chats, Harnesses (install, update, log in), Remote hosts<!-- if apps -->, Scheduled jobs<!-- endif --> |
 | **Prompts** | Context read on every turn (sizes, budgets), the shared context and other texts Ork gives the agents, variables |
-| **Security** | Password, Two-step verification (needed for Run as root) |
+| **Security** | Password, Two-step verification<!-- if root-chats --> (needed for Run as root)<!-- endif --> |
 | **Backups** | Offsite backups: destination (NFS), schedule and retention, what's included, snapshots and restore, **Back up now** |
 | **Updates** | Installed and newest release, update |
 | **Other** | Chats (reconnect behaviour), Appearance, Pools (this Ork's signing key) |

@@ -1,5 +1,11 @@
 # Apps and services (appctl)
 
+<!-- if !apps -->
+> **Not available on this installation:** it has no systemd (for example a container), so
+> `appctl` cannot install apps nor scheduled jobs. What follows describes installations made with
+> `install.sh`.
+
+<!-- endif -->
 Anything that must stay up is a systemd unit made by `appctl` (never `nohup`, `&` or a tmux
 window: they die at the first reboot and the user gets a 502).
 

@@ -1144,7 +1144,7 @@
       <div class="host-stats" id="host-stats"><div class="loading"><span class="spinner"></span> Checking services…</div></div>
     </div>
     <div id="svc-alerts"></div>
-    <div class="card">
+    <div class="card" id="apps-card">
       <div class="sec-head">
         <h2>Web apps</h2>
         <span class="hint-sm" id="apps-hint"></span>
@@ -1178,7 +1178,7 @@
         home folder (nothing is bundled); logins stay inside each tool.
       </div>
     </div>
-    <div class="card">
+    <div class="card" id="jobs-card">
       <div class="sec-head"><h2>Scheduled jobs</h2></div>
       <div class="tbl" id="job-list"></div>
     </div>
@@ -1483,7 +1483,7 @@
         <button type="button" class="ptab" role="tab" data-ptab="vault" id="pv-toggle" title="Keys this project's chat may use (beside the chat)">Project Vault</button>
         <button type="button" class="ptab" role="tab" data-ptab="conv" id="tr-toggle" title="The conversation as text, with its history (beside the chat)">Conversation</button>
         <button type="button" class="ptab" role="tab" data-ptab="pool" id="pp-toggle" title="This seat's pool: incoming tasks, limits, pause or leave (beside the chat)" hidden>Pool</button>
-        <button type="button" class="ptab" role="tab" data-ptab="settings" title="Name, description, run as root, archive, delete">Settings</button>
+        <button type="button" class="ptab" role="tab" data-ptab="settings" title="Name, description, harness, archive, delete">Settings</button>
       </div>
       <span class="spacer"></span>
       <div class="proj-actions" id="proj-actions">
@@ -2781,6 +2781,14 @@ function stat(k, v, s, ratio) {
   return b;
 }
 
+// What this installation offers (/api/info "features"; config.features()). Before the info has
+// loaded, or from an older server without the list, nothing is assumed missing except root chats.
+function feature(name) {
+  const f = state.system && state.system.features;
+  if (!f) return name !== "root-chats";
+  return !!f[name];
+}
+
 async function loadServices() {
   let d;
   try {
@@ -2793,6 +2801,9 @@ async function loadServices() {
     return;
   }
   const all = d.services || [];
+  // no systemd here (e.g. a container): no project apps nor scheduled jobs to show
+  $("apps-card").hidden = !feature("apps");
+  $("jobs-card").hidden = !feature("apps");
   const ork = all.find((x) => x.kind === "ork");
   const apps = all.filter((x) => x.kind === "app");
   const jobs = all.filter((x) => x.kind === "job");
@@ -5053,8 +5064,8 @@ function mountProjectSettings(container, pid, opts = {}) {
   }
 
   function fillRoot() {
-    const userMode = state.system && state.system.run && state.system.run.mode === "user";
-    rCard.hidden = !userMode || !!proj.host_id || !!proj.pool_seat;
+      // only where the root helper is installed (install.sh, user mode): never in a container
+    rCard.hidden = !feature("root-chats") || !!proj.host_id || !!proj.pool_seat;
     const on = !!proj.run_as_root;
     rPill.textContent = on ? "on — root" : "off";
     rPill.className = "pill " + (on ? "warn" : "ok");
@@ -6396,7 +6407,8 @@ function renderUpdates(d) {
   else if (d.latest) { const w = el("span"); w.append(d.latest + "  ", el("span", "pill ok", "up to date")); latest = w; }
   row("Newest release", latest);
   row("Last check", d.checked_at ? fmtDay(d.checked_at) + (d.error ? " — failed: " + d.error : "") : "never");
-  row("Automatic checks", d.check_every_hours ? `every ${d.check_every_hours} h` : "off (ORK_UPDATE_CHECK_HOURS=0)");
+  row("Automatic checks", d.check_every_hours ? `every ${d.check_every_hours} h`
+    : `off (${d.checks_off || "ORK_UPDATE_CHECK_HOURS=0"})`);
   if (d.last && d.last.state) {
     const names = { ok: "done", running: "running", rolled_back: "failed, previous version restored", failed: "failed" };
     row("Last update", `${d.last.from || "?"} → ${d.last.to}: ${names[d.last.state] || d.last.state}` +
@@ -6791,8 +6803,19 @@ async function openEditor(pid, rel) {
   }
 }
 
+// <!-- if NAME --> … <!-- endif --> blocks, kept by this installation's features (config.keep_features)
+function keepFeatures(text) {
+  const f = (state.system && state.system.features) || {};
+  const holds = (c) => { const n = c.replace(/^!/, ""); return !(n in f) || !!f[n] !== c.startsWith("!"); };
+  const cond = "<!-- if (!?[a-z][a-z-]*(?: !?[a-z][a-z-]*)*) -->";
+  const one = (m, c, body) => c.split(" ").every(holds) ? body : "";
+  return text
+    .replace(new RegExp("^" + cond + "[ \\t]*\\n([\\s\\S]*?)^<!-- endif -->[ \\t]*(?:\\n|$(?![\\s\\S]))", "gm"), one)
+    .replace(new RegExp(cond + "([\\s\\S]*?)<!-- endif -->", "g"), one);
+}
+
 function renderPreview() {
-  const text = $("ed-text").value;
+  const text = keepFeatures($("ed-text").value);
   const preview = $("ed-preview");
   if (typeof snarkdown === "function") {
     preview.innerHTML = snarkdown(text);

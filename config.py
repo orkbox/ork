@@ -22,6 +22,7 @@ CLI:  config.py shell   # export lines for ork-chat.sh
 import json
 import os
 import pwd
+import re
 import shutil
 import sqlite3
 import subprocess
@@ -104,6 +105,65 @@ def seats_mode():
 
 def seat_refusal():
     return SEAT_REFUSED.format(u=SEAT_USER or f"{INSTANCE}-seat")
+
+
+# ---------- what this installation can do ----------
+# The same code runs under install.sh (systemd; root, or Ork's user + the harness user) and in
+# other packagings, such as a container with no systemd, no root and no sudo. The text the user
+# and the agents read (default knowledgebase pages, shared context, web UI, log) describes only
+# what works here: see features() and the <!-- if NAME --> blocks of render().
+IS_ROOT = os.geteuid() == 0
+HAS_SYSTEMD = Path("/run/systemd/system").is_dir()
+ROOT_HELPER = os.environ.get("ORK_ROOT_HELPER") or "/usr/local/sbin/ork-root-chat"
+
+
+def features():
+    """{name: bool} of what this installation offers. Names used in templates:
+      root-chats   a project's chat can be switched to root (user mode + the root-owned helper)
+      apps         project apps and scheduled jobs (appctl: systemd units)
+      chat-limits  each chat runs in a systemd scope with a memory limit
+      root         Ork itself runs as root (`install.sh --run-as-root`), its chats too
+      user-mode    Ork's user + the harness user (`install.sh`, the default)
+      single-user  one user runs Ork and the chats, root or not (--run-as-root, containers)"""
+    return {"root-chats": USER_MODE and HAS_SYSTEMD and os.path.exists(ROOT_HELPER),
+            "apps": HAS_SYSTEMD,
+            "chat-limits": HAS_SYSTEMD,
+            "root": IS_ROOT and not USER_MODE,
+            "user-mode": USER_MODE,
+            "single-user": not USER_MODE}
+
+
+def run_label():
+    """Who runs what, for the log and the web UI."""
+    if USER_MODE:
+        return f"runs as {SERVICE_USER}, chats and apps as {HARNESS_USER}"
+    if IS_ROOT:
+        return "runs as root (chats and apps too)"
+    return (f"runs as {SERVICE_USER or 'uid ' + str(os.geteuid())} without root, "
+            + ("chats and apps too" if HAS_SYSTEMD else "chats too; no systemd: no project apps"))
+
+
+_IF_COND = r"<!-- if (!?[a-z][a-z-]*(?: !?[a-z][a-z-]*)*) -->"
+# a block whose markers stand on lines of their own (the marker lines go too), or one inside a line
+_IF_LINES_RE = re.compile(r"^" + _IF_COND + r"[ \t]*\n(.*?)^<!-- endif -->[ \t]*(?:\n|\Z)", re.S | re.M)
+_IF_INLINE_RE = re.compile(_IF_COND + r"(.*?)<!-- endif -->", re.S)
+
+
+def keep_features(text, feats=None):
+    """Keep or drop the <!-- if NAME --> … <!-- endif --> blocks by this installation's features:
+    `!NAME` for the opposite, several names (`<!-- if single-user !root -->`) when all must hold.
+    Blocks do not nest. An unknown NAME counts as true, so a typo in a customised prompt hides
+    nothing."""
+    if "<!-- if " not in text:
+        return text
+    feats = features() if feats is None else feats
+
+    def holds(cond):
+        name = cond.lstrip("!")
+        return name not in feats or bool(feats[name]) != cond.startswith("!")
+    def one(m):
+        return m.group(2) if all(holds(c) for c in m.group(1).split()) else ""
+    return _IF_INLINE_RE.sub(one, _IF_LINES_RE.sub(one, text))
 
 
 def seat_helper(*args, input=None, timeout=60):
@@ -676,7 +736,9 @@ def placeholder_help():
 
 
 def render(text, extra=None):
-    """Replace the known placeholders (plain replace: other braces stay untouched)."""
+    """Keep the blocks of this installation's features (keep_features), then replace the known
+    placeholders (plain replace: other braces stay untouched)."""
+    text = keep_features(text)
     for k, v in {**placeholders(), **(extra or {})}.items():
         text = text.replace(k, v)
     return text
